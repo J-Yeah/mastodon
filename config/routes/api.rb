@@ -61,6 +61,8 @@ namespace :api, format: false do
         post :translate, to: 'translations#create'
       end
     end
+    
+    resources :character_counts, only: [:index]   # 추가
 
     namespace :timelines do
       resource :home, only: :show, controller: :home
