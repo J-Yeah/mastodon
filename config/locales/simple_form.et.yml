@@ -14,14 +14,13 @@ et:
       account_alias:
         acct: Sisesta konto kasutajanimi@domeen, mille soovid siia ümber kolida
       account_migration:
-        acct: Sisesta kasutajanimi@domeen, kuhu soovid konto siit kolida
+        acct: Sisesta kasutajanimi@domeen, kuhu soovid kasutajakonto siit kolida
       account_warning_preset:
         text: Saad kasutada postituse süntaksi, näiteks võrguaadresse, teemaviiteid ja mainimisi
         title: Valikuline. Ei ole nähtav saajale
       admin_account_action:
         include_statuses: Kasutaja näeb, millised postitused on põhjustanud moderaatori otsuse või hoiatuse
         send_email_notification: Kasutajakonto omanik saab selgituse selle kohta, mis juhtus tema kontoga
-        text_html: Valikuline. On võimalik kasutada postituse süntaksi. On võimalik <a href="%{path}">lisada hoiatuste eelseadistusi</a> säästmaks aega
         type_html: Vali, mida teha kasutajaga <strong>%{acct}</strong>
         types:
           disable: Keela kasutajal konto kasutamine, sisu kustutamata või varjamata.
@@ -29,7 +28,6 @@ et:
           sensitive: Kogu kasutaja meediasisu märgitakse kui tundlik sisu.
           silence: Välistab kasutaja võimaluse postitada avalikult, peita postitusi ning teavitusi mitte-jälgijate eest. Lõpetab kõik selle konto kohta esitatud kaebused.
           suspend: Välistab igasuguse suhtluse selle kontoga või sellelt kontolt ning kustutab kogu konto sisu. Tagasipööratav 30 päeva jooksul. Lõpetab kõik selle konto vastu esitatud kaebused.
-        warning_preset_id: Valikuline. Saad ikka lisada mis tahes teksti eelseadistuse lõppu
       announcement:
         all_day: Kui valitud, kuvatakse vaid selle ajavahemiku kuupäevi
         ends_at: Valikuline. Teadaanne eemaldatakse automaatselt sellel ajal
@@ -85,11 +83,11 @@ et:
           warn: Varja filtreeritud sisu hoiatusega, nimetades filtri pealkirja
       form_admin_settings:
         activity_api_enabled: Kohalike postituste, aktiivsete kasutajate ja uute registreerumistr arv nädala kaupa grupeeritult
-        app_icon: WEBP, PNG, GIF või JPG. Asendab mobiilsel seadmel äpi vaikeikooni kohandatud ikooniga.
+        app_icon: WEBP, PNG, GIF või JPG. Asendab mobiilses seadmes rakenduse vaikeikooni kohandatud ikooniga.
         backups_retention_period: Kasutajatel on võimalus genereerida oma postitustest hiljem allalaaditav arhiiv. Kui määrad positiivse arvu, siis kustutatakse need arhiivid serveri andmeruumist määratud arvu päevade järel automaatselt.
         bootstrap_timeline_accounts: Järgnevad kasutajakontod kinnitatakse vaate ülaossa ning on mõeldud jälgitavate kontode soovituseks uutele kasutajatele. Sisend peab olema komadega eraldatud kasutajakontode loend.
         closed_registrations_message: Kuvatakse, kui liitumised pole võimalikud
-        content_cache_retention_period: Kõik teiste serverite postitused (sealhulgas jagamised ja vastused) kustutatakse pärast määratud arvu päevade möödumist, sõltumata, kuidas kohalik kasutaja on nende postitustega interakteerunud. Hõlmatud on ka postitused, mille kohalik kasutaja on märkinud järjehoidjaks või lemmikuks. Ka eri instantside kasutajate vahelised privaatsed mainimised kaovad ja neid on võimatu taastada. See seadistus on mõeldud eriotstarbeliste instantside jaoks ja rikub paljude kasutajate ootusi, kui seda rakendatakse üldotstarbelise kasutuse puhul.
+        content_cache_retention_period: Kõik teiste serverite postitused (sealhulgas jagamised ja vastused) kustutatakse pärast määratud arvu päevade möödumist, sõltumata, kuidas kohalik kasutaja on nende postitustega suhestunud. Hõlmatud on ka postitused, mille kohalik kasutaja on märkinud järjehoidjaks või lemmikuks. Ka eri serverite kasutajate vahelised privaatsed mainimised kaovad ja neid on võimatu taastada. See seadistus on mõeldud eriotstarbeliste serverite jaoks ja rikub paljude kasutajate ootusi, kui seda rakendatakse üldotstarbelise kasutuse puhul.
         custom_css: Mastodoni veebiliideses on võimalik kasutada kohandatud stiile.
         email_footer_text: Valikuline tekst, mida kuvatakse ainult uudis-e-kirjade jaluses.
         favicon: WEBP, PNG, GIF või JPG. Asendab Mastodoni vaike- favicon ikooni kohandatud ikooniga.
@@ -112,7 +110,7 @@ et:
         thumbnail_description: Pildi selgitus, mis aitab nägemispuudega inimestel aru saada pildi sisust.
         trendable_by_default: Populaarse sisu ülevaatuse vahele jätmine. Pärast seda on siiski võimalik üksikuid üksusi trendidest eemaldada.
         trends: Trendid näitavad, millised postitused, teemaviited ja uudislood koguvad sinu serveris tähelepanu.
-        wrapstodon: Paku kohalikele kasutajatele luua nende Mastodoni kasutamise aastast mänguline kokkuvõte. See võimalus on saadaval igal aastal 10. ja 31. detsembri vahel ja seda pakutakse kasutajatele, kes tegid vähemalt ühe avaliku või vaikse avaliku postituse ja kes kasutas aasta jooksul vähemalt ühte teemaviidet.
+        wrapstodon: Paku kohalikele kasutajatele võimalust luua nende Mastodoni kasutamise aastast mänguline kokkuvõte. See võimalus on saadaval igal aastal 10. ja 31. detsembri vahel ja seda pakutakse kasutajatele, kes tegid vähemalt ühe avaliku või vaikse avaliku postituse ja kes kasutas aasta jooksul vähemalt ühte teemaviidet.
       form_challenge:
         current_password: Sisened turvalisse alasse
       imports:
@@ -137,7 +135,7 @@ et:
       settings:
         email_subscriptions: Funktsionaalsuse keelamine säilitab olemasolevad tellijad, kuid peatab e-kirjade saatmise.
         indexable: Su profiilileht võib ilmuda Google, Bingi ja teiste otsimootorite tulemustes.
-        show_application: Sa saad sõltumata sellest vaadata, milline äpp su postituse postitas.
+        show_application: Sa saad sõltumata sellest vaadata, millisest rakendusest oled postitanud.
       tag:
         name: Saad muuta ainult tähtede suurtähelisust, näiteks selleks, et muuta seda loetavamaks
       terms_of_service:
@@ -179,7 +177,7 @@ et:
     labels:
       account:
         attribution_domains: Veebisaidid, mis võivad sind algallikana mainida
-        discoverable: Võimalda mind teistel avatada
+        discoverable: Võimalda mind teistel avastada
         fields:
           name: Nimetus
           value: Sisu
@@ -191,20 +189,18 @@ et:
       account_migration:
         acct: Uue konto aadress
       account_warning_preset:
-        text: Eelseadistatud tekst
         title: Pealkiri
       admin_account_action:
         include_statuses: Kaasa teavitatud postitused selles e-kirjas
         send_email_notification: Teavita kasutajat e-posti teel
-        text: Hoiatus
         type: Tegevus
         types:
+          all_actions: Kõik tegevused
           disable: Lukusta
           none: Ära tee midagi
           sensitive: Tundlik
           silence: Vaigista
           suspend: Kustuta
-        warning_preset_id: Kasuta hoiatuse eelseadistust
       announcement:
         all_day: Kogu päeva sündmus
         ends_at: Sündmuse lõpp
@@ -225,7 +221,7 @@ et:
         data: Andmed
         display_name: Kuvanimi
         email: E-posti aadress
-        expires_in: Aegu pärast
+        expires_in: Aegumine
         fields: Veebiviited
         filter_action: Filtritoimingud
         header: Päis
@@ -233,7 +229,7 @@ et:
         inbox_url: Sõnumivahendusserveri sisendkausta võrguaadress
         irreversible: Kustuta selle asemel, et peita
         locale: Kasutajaliidese keel
-        max_uses: Maksimum kasutajate arv
+        max_uses: Kasutajate arvu ülempiir
         new_password: Uus salasõna
         note: Elulugu
         otp_attempt: Kaheastmeline kood
@@ -263,15 +259,17 @@ et:
         setting_missing_alt_text_modal: Enne postitamist hoiata mind meediumi puuduva selgitusteksti puhul
         setting_quick_boosting: Luba kiire hooandmine
         setting_reduce_motion: Vähenda animatsioonides liikumist
+        setting_split_default_privacy_discoverable: Muuda minu postitused leitavates avalikest uudisvoogudest ja otsingutulemustest
         setting_system_font_ui: Kasuta süsteemi vaikefonti
         setting_system_scrollbars_ui: Kasuta süsteemi vaikimisi kerimisriba
         setting_theme: Saidi teema
-        setting_trends: Näita tänaseid trende
+        setting_theme_color: Kujunduse värv
         setting_unfollow_modal: Näita kinnitusdialoogi enne jälgimise eemaldamist
         setting_use_blurhash: Näita peidetud meedia asemel värvilist pilti
         setting_use_pending_items: Aeglane režiim
         severity: Tõsidus
         sign_in_token_attempt: Turvakood
+        sign_in_token_resend: Saada turvakood uuesti
         title: Pealkiri
         type: Impordi tüüp
         username: Kasutajanimi
@@ -288,12 +286,13 @@ et:
           warn: Peida hoiatusega
       form_admin_settings:
         activity_api_enabled: Avalda agregeeritud statistika kasutajaaktiivsuse kohta API-s
-        app_icon: Äpi ikoon
+        app_icon: Rakenduse ikoon
         backups_retention_period: Kasutajate arhiivi talletusperiood
         bootstrap_timeline_accounts: Alati soovita neid kontosid uutele kasutajatele
         closed_registrations_message: Kohandatud teade, kui liitumine pole võimalik
         content_cache_retention_period: Kaugsisu säilitamise aeg
         custom_css: Kohandatud CSS
+        custom_robots: Kohendatud robots.txt
         email_footer_text: Täiendav jaluse tekst
         favicon: Favicon
         landing_page: Avaleht uute külastajate jaoks
@@ -302,6 +301,7 @@ et:
         mascot: Kohandatud maskott (kunagine)
         media_cache_retention_period: Meediapuhvri talletusperiood
         min_age: Vanuse alampiiri nõue
+        override_robots: Asenda vaikimisi robots.txt fail
         peers_api_enabled: Avalda avastatud serverite loetelu API kaudu
         profile_directory: Luba kasutajate kataloog
         registrations_mode: Kes saab liituda
@@ -350,6 +350,7 @@ et:
         follow: Saada e-kiri, kui keegi alustab jälgimist
         follow_request: Saada e-kiri, kui keegi soovib sind jälgida
         mention: Saada e-kiri, kui keegi mainib sind
+        moderation_suggestions: Saadaval on automaatsed modereerimissoovitused
         pending_account: Saada e-kiri, kui uus konto vajab ülevaatlust
         quote: Keegi tsiteeris sind
         reblog: Keegi jagas postitust
@@ -367,7 +368,7 @@ et:
       settings:
         email_subscriptions: Luba e-posti aadressiga liitumised
         indexable: Kaasa profiilileht otsimootoritesse
-        show_application: Näita, millisest äpist postituse saatsid
+        show_application: Näita, millisest rakendusest sa postitasid
       tag:
         listable: Luba sellel teemaviitel ilmuda profiilide kataloogis
         name: Teemaviide

@@ -3,8 +3,8 @@ import type { ChangeEventHandler, FC } from 'react';
 
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
-import type { Area } from 'react-easy-crop';
 import Cropper from 'react-easy-crop';
+import type { Area } from 'react-easy-crop';
 
 import { setDragUploadEnabled } from '@/mastodon/actions/compose_typed';
 import { Button } from '@/mastodon/components/button';
@@ -94,12 +94,12 @@ export const ImageUploadModal: FC<
         setStep('select');
         return;
       }
-      void calculateCroppedImage(imageSrc, crop).then((blob) => {
+      void calculateCroppedImage(imageSrc, crop, location).then((blob) => {
         setImageBlob(blob);
         setStep('alt');
       });
     },
-    [imageSrc],
+    [imageSrc, location],
   );
 
   const dispatch = useAppDispatch();
@@ -283,8 +283,9 @@ const StepUpload: FC<{
         tagName='p'
       />
       <Button
+        variant='solid'
+        color='accent'
         onClick={handleUploadClick}
-        // eslint-disable-next-line jsx-a11y/no-autofocus -- This is the main input, so auto-focus on it.
         autoFocus
       >
         <FormattedMessage
@@ -356,13 +357,18 @@ const StepCrop: FC<{
           wrapperClassName={classes.zoomControl}
           inputPlacement='inline-end'
         />
-        <Button onClick={onCancel} secondary>
+        <Button onClick={onCancel}>
           <FormattedMessage
             id='account_edit.upload_modal.back'
             defaultMessage='Back'
           />
         </Button>
-        <Button onClick={handleNext} disabled={!croppedArea}>
+        <Button
+          variant='solid'
+          color='accent'
+          onClick={handleNext}
+          disabled={!croppedArea}
+        >
           <FormattedMessage
             id='account_edit.upload_modal.next'
             defaultMessage='Next'
@@ -393,18 +399,18 @@ const StepAlt: FC<{
         imageSrc={imageSrc}
         altText={altText}
         onChange={setAltText}
-        hideTip={location === 'header'}
+        imageLocation={location}
       />
 
       <div className={classes.cropActions}>
-        <Button onClick={onCancel} secondary>
+        <Button onClick={onCancel}>
           <FormattedMessage
             id='account_edit.upload_modal.back'
             defaultMessage='Back'
           />
         </Button>
 
-        <Button onClick={handleComplete}>
+        <Button variant='solid' color='accent' onClick={handleComplete}>
           <FormattedMessage
             id='account_edit.upload_modal.done'
             defaultMessage='Done'
@@ -418,9 +424,14 @@ const StepAlt: FC<{
 async function calculateCroppedImage(
   imageSrc: string,
   crop: Area,
+  location: ImageLocation,
 ): Promise<Blob> {
   const image = await dataUriToImage(imageSrc);
-  const canvas = new OffscreenCanvas(crop.width, crop.height);
+  const maxWidth = location === 'avatar' ? 400 : 1500;
+  const scale = Math.min(1, maxWidth / crop.width);
+  const width = Math.round(crop.width * scale);
+  const height = Math.round(crop.height * scale);
+  const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     throw new Error('Failed to get canvas context');
@@ -437,8 +448,8 @@ async function calculateCroppedImage(
     crop.height,
     0,
     0,
-    crop.width,
-    crop.height,
+    width,
+    height,
   );
 
   return canvas.convertToBlob();

@@ -1,22 +1,26 @@
+import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 
 import { FormattedMessage } from 'react-intl';
 
-import { Link } from 'react-router-dom';
+import { PlusIcon } from '@phosphor-icons/react';
 
-import AddIcon from '@/material-icons/400-24px/add.svg?react';
-import { DisplayName } from 'mastodon/components/display_name';
-import { EmptyState } from 'mastodon/components/empty_state';
-import { Icon } from 'mastodon/components/icon';
-import { LoadingIndicator } from 'mastodon/components/loading_indicator';
-import { ItemList } from 'mastodon/components/scrollable_list/components';
-import { useAccount } from 'mastodon/hooks/useAccount';
-import { useAccountId, useCurrentAccountId } from 'mastodon/hooks/useAccountId';
+import type { ButtonProps } from '@/mastodon/components/button';
+import { Button } from '@/mastodon/components/button';
+import { DisplayName } from '@/mastodon/components/display_name';
+import { EmptyState } from '@/mastodon/components/empty_state';
+import { LoadingIndicator } from '@/mastodon/components/loading_indicator';
+import { ItemList } from '@/mastodon/components/scrollable_list/components';
+import { useAccount } from '@/mastodon/hooks/useAccount';
+import {
+  useAccountId,
+  useCurrentAccountId,
+} from '@/mastodon/hooks/useAccountId';
 import {
   fetchCollectionsCreatedByAccount,
   selectAccountCollections,
-} from 'mastodon/reducers/slices/collections';
-import { useAppSelector, useAppDispatch } from 'mastodon/store';
+} from '@/mastodon/reducers/slices/collections';
+import { useAppSelector, useAppDispatch } from '@/mastodon/store';
 
 import { CollectionListItem } from '../components/collection_list_item';
 import {
@@ -26,17 +30,23 @@ import {
 } from '../editor';
 import classes from '../styles.module.scss';
 
-export const NewCollectionButton: React.FC<{ onClick?: () => void }> = ({
-  onClick,
-}) => (
-  <Link
+export const NewCollectionButton: React.FC<{
+  size?: ButtonProps['size'];
+  variant?: ButtonProps['variant'];
+  onClick?: () => void;
+  children?: ReactNode;
+}> = ({ size = 'sm', variant = 'solid', onClick, children }) => (
+  <Button
+    size={size}
+    variant={variant}
+    color='accent'
+    leadingIcon={PlusIcon}
+    as='link'
     to='/collections/new'
-    className='button button--compact'
     onClick={onClick}
   >
-    <Icon id='plus' icon={AddIcon} />
-    <FormattedMessage {...editorMessages.newCollection} />
-  </Link>
+    {children ?? <FormattedMessage {...editorMessages.newCollection} />}
+  </Button>
 );
 
 export const CollectionListError: React.FC = () => (

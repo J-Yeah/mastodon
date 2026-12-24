@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_182613) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -90,6 +90,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
     t.index ["target_account_id"], name: "index_account_pins_on_target_account_id"
   end
 
+  create_table "account_reach_filters", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.binary "bloom_filter"
+    t.datetime "created_at", null: false
+    t.string "salt", null: false
+    t.boolean "saturated", default: false, null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_account_reach_filters_on_account_id", unique: true
+  end
+
   create_table "account_relationship_severance_events", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.datetime "created_at", null: false
@@ -130,11 +140,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
     t.index ["account_id"], name: "index_account_statuses_cleanup_policies_on_account_id"
   end
 
+  create_table "account_summaries", primary_key: "account_id", force: :cascade do |t|
+    t.string "language"
+    t.boolean "sensitive", default: false, null: false
+    t.index ["account_id", "language", "sensitive"], name: "idx_on_account_id_language_sensitive_250461e1eb"
+  end
+
   create_table "account_warning_presets", force: :cascade do |t|
     t.datetime "created_at", precision: nil, null: false
     t.text "text", default: "", null: false
     t.string "title", default: "", null: false
     t.datetime "updated_at", precision: nil, null: false
+    t.string "action_category", default: "all_actions", null: false
   end
 
   create_table "account_warnings", force: :cascade do |t|
@@ -147,6 +164,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
     t.bigint "target_account_id"
     t.text "text", default: "", null: false
     t.datetime "updated_at", precision: nil, null: false
+    t.boolean "include_rule_violations", default: true, null: false
     t.index ["account_id"], name: "index_account_warnings_on_account_id"
     t.index ["target_account_id"], name: "index_account_warnings_on_target_account_id"
   end
@@ -189,9 +207,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
     t.bigint "moved_to_account_id"
     t.text "note", default: "", null: false
     t.string "outbox_url", default: "", null: false
-    t.text "private_key"
     t.integer "protocol", default: 0, null: false
     t.text "public_key", default: "", null: false
+    t.datetime "requested_deletion_at"
     t.datetime "requested_review_at", precision: nil
     t.datetime "reviewed_at", precision: nil
     t.datetime "sensitized_at", precision: nil
@@ -204,14 +222,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
     t.integer "suspension_origin"
     t.boolean "trendable"
     t.datetime "updated_at", precision: nil, null: false
-    t.string "uri", default: "", null: false
+    t.string "uri"
     t.string "url"
     t.string "username", default: "", null: false
     t.index "(((setweight(to_tsvector('simple'::regconfig, (display_name)::text), 'A'::\"char\") || setweight(to_tsvector('simple'::regconfig, (username)::text), 'B'::\"char\")) || setweight(to_tsvector('simple'::regconfig, (COALESCE(domain, ''::character varying))::text), 'C'::\"char\")))", name: "search_index", using: :gin
     t.index "lower((username)::text), COALESCE(lower((domain)::text), ''::text)", name: "index_accounts_on_username_and_domain_lower", unique: true
     t.index ["domain", "id"], name: "index_accounts_on_domain_and_id"
     t.index ["moved_to_account_id"], name: "index_accounts_on_moved_to_account_id", where: "(moved_to_account_id IS NOT NULL)"
-    t.index ["uri"], name: "index_accounts_on_uri"
+    t.index ["uri"], name: "index_accounts_on_uri", unique: true
     t.index ["url"], name: "index_accounts_on_url", opclass: :text_pattern_ops, where: "(url IS NOT NULL)"
   end
 
@@ -226,6 +244,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
     t.string "action", default: "", null: false
     t.datetime "created_at", precision: nil, null: false
     t.string "human_identifier"
+    t.bigint "moderation_subscription_id"
     t.string "permalink"
     t.jsonb "recorded_changes"
     t.string "recorded_changes_format"
@@ -234,7 +253,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
     t.string "target_type"
     t.datetime "updated_at", precision: nil, null: false
     t.index ["account_id"], name: "index_admin_action_logs_on_account_id"
+    t.index ["moderation_subscription_id"], name: "index_admin_action_logs_on_moderation_subscription_id", where: "(moderation_subscription_id IS NOT NULL)"
     t.index ["target_type", "target_id"], name: "index_admin_action_logs_on_target_type_and_target_id"
+  end
+
+  create_table "admin_server_checks", force: :cascade do |t|
+    t.string "key", null: false
+    t.integer "status", limit: 2, default: 0, null: false
+    t.integer "severity", limit: 2, default: 0, null: false
+    t.boolean "ignored", default: false, null: false
+    t.jsonb "data"
+    t.datetime "checked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_admin_server_checks_on_key", unique: true
   end
 
   create_table "announcement_mutes", force: :cascade do |t|
@@ -484,13 +516,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
   create_table "domain_allows", force: :cascade do |t|
     t.datetime "created_at", precision: nil, null: false
     t.string "domain", default: "", null: false
+    t.bigint "moderation_subscription_id"
     t.datetime "updated_at", precision: nil, null: false
     t.index ["domain"], name: "index_domain_allows_on_domain", unique: true
+    t.index ["moderation_subscription_id"], name: "index_domain_allows_on_moderation_subscription_id"
   end
 
   create_table "domain_blocks", force: :cascade do |t|
     t.datetime "created_at", precision: nil, null: false
     t.string "domain", default: "", null: false
+    t.bigint "moderation_subscription_id"
     t.boolean "obfuscate", default: false, null: false
     t.text "private_comment"
     t.text "public_comment"
@@ -499,6 +534,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
     t.integer "severity", default: 0
     t.datetime "updated_at", precision: nil, null: false
     t.index ["domain"], name: "index_domain_blocks_on_domain", unique: true
+    t.index ["moderation_subscription_id"], name: "index_domain_blocks_on_moderation_subscription_id"
   end
 
   create_table "email_domain_blocks", force: :cascade do |t|
@@ -533,6 +569,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
     t.index ["fasp_provider_id"], name: "index_fasp_backfill_requests_on_fasp_provider_id"
   end
 
+  create_table "fasp_capabilities", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.boolean "enabled", default: false, null: false
+    t.bigint "fasp_provider_id", null: false
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
+    t.string "version", null: false
+    t.index ["fasp_provider_id", "name", "version"], name: "idx_on_fasp_provider_id_name_version_68e2668987", unique: true
+  end
+
   create_table "fasp_debug_callbacks", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.bigint "fasp_provider_id", null: false
@@ -552,20 +598,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
   end
 
   create_table "fasp_providers", force: :cascade do |t|
-    t.string "base_url", null: false
-    t.jsonb "capabilities", default: [], null: false
     t.boolean "confirmed", default: false, null: false
-    t.string "contact_email"
-    t.datetime "created_at", null: false
-    t.datetime "delivery_last_failed_at"
-    t.string "fediverse_account"
     t.string "name", null: false
-    t.jsonb "privacy_policy"
-    t.string "provider_public_key_pem", null: false
-    t.string "remote_identifier", null: false
-    t.string "server_private_key_pem", null: false
+    t.string "base_url", null: false
     t.string "sign_in_url"
+    t.string "remote_identifier"
+    t.string "provider_public_key_pem"
+    t.string "server_private_key_pem"
+    t.jsonb "privacy_policy"
+    t.string "contact_email"
+    t.string "fediverse_account"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "delivery_last_failed_at"
+    t.integer "state", default: 0, null: false
+    t.string "registration_url"
     t.index ["base_url"], name: "index_fasp_providers_on_base_url", unique: true
   end
 
@@ -631,6 +678,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
     t.datetime "updated_at", precision: nil, null: false
     t.string "uri"
     t.index ["account_id", "target_account_id"], name: "index_follow_requests_on_account_id_and_target_account_id", unique: true
+    t.index ["target_account_id", "account_id"], name: "index_follow_requests_on_target_account_id_and_account_id"
   end
 
   create_table "follows", force: :cascade do |t|
@@ -656,6 +704,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
     t.datetime "viewed_at"
     t.integer "year", null: false
     t.index ["account_id", "year"], name: "index_generated_annual_reports_on_account_id_and_year", unique: true
+  end
+
+  create_table "global_follow_recommendations", primary_key: "account_id", force: :cascade do |t|
+    t.decimal "rank", null: false
+    t.string "reason", null: false, array: true
+    t.boolean "stale", default: false, null: false
+    t.index ["rank"], name: "index_global_follow_recommendations_on_rank"
   end
 
   create_table "identities", force: :cascade do |t|
@@ -713,7 +768,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
     t.datetime "updated_at", null: false
     t.string "uri"
     t.index ["account_id", "local_fragment"], name: "index_keypairs_on_account_id_and_local_fragment", unique: true
-    t.index ["account_id"], name: "index_keypairs_on_account_id"
     t.index ["uri"], name: "index_keypairs_on_uri", unique: true
   end
 
@@ -798,6 +852,44 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
     t.datetime "updated_at", precision: nil, null: false
     t.index ["account_id", "status_id"], name: "index_mentions_on_account_id_and_status_id", unique: true
     t.index ["status_id"], name: "index_mentions_on_status_id"
+  end
+
+  create_table "moderation_subscription_advisories", force: :cascade do |t|
+    t.integer "action", null: false
+    t.datetime "created_at", null: false
+    t.bigint "moderation_subscription_id", null: false
+    t.string "target_key", null: false
+    t.integer "target_type", null: false
+    t.datetime "updated_at", null: false
+    t.index ["moderation_subscription_id"], name: "index_moderation_advisories_on_moderation_subscription_id"
+    t.index ["target_type", "target_key", "moderation_subscription_id"], name: "idx_on_target_type_target_key_moderation_subscripti_a3f09c29b9", unique: true
+  end
+
+  create_table "moderation_subscriptions", force: :cascade do |t|
+    t.boolean "apply_automatically", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "last_synced_at"
+    t.integer "list_action"
+    t.string "name"
+    t.boolean "override_unattributed", default: false, null: false
+    t.boolean "preserve_relationships", default: true, null: false
+    t.integer "priority"
+    t.boolean "retract_automatically", default: true, null: false
+    t.integer "type", null: false
+    t.datetime "updated_at", null: false
+    t.string "url", null: false
+  end
+
+  create_table "moderation_suggestions", force: :cascade do |t|
+    t.bigint "moderation_subscription_id"
+    t.integer "state", default: 0, null: false
+    t.integer "action", null: false
+    t.integer "target_type", null: false
+    t.string "target_key", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["moderation_subscription_id"], name: "index_moderation_suggestions_on_moderation_subscription_id"
+    t.index ["target_type", "target_key", "action"], name: "idx_on_target_type_target_key_action_4f6ab01ebc", unique: true
   end
 
   create_table "mutes", force: :cascade do |t|
@@ -1041,12 +1133,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
     t.index ["type", "target_name"], name: "index_relationship_severance_events_on_type_and_target_name"
   end
 
+  create_table "relay_preferences", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "relay_id", null: false
+    t.boolean "enabled", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "relay_id"], name: "index_relay_preferences_on_account_id_and_relay_id", unique: true
+    t.index ["relay_id"], name: "index_relay_preferences_on_relay_id"
+  end
+
   create_table "relays", force: :cascade do |t|
     t.datetime "created_at", precision: nil, null: false
     t.string "follow_activity_id"
     t.string "inbox_url", default: "", null: false
     t.integer "state", default: 0, null: false
     t.datetime "updated_at", precision: nil, null: false
+    t.string "uri", default: "", null: false
+    t.integer "direction", default: 0, null: false
+    t.boolean "requires_opt_in", default: false, null: false
+    t.bigint "account_id", null: false
+    t.index ["uri"], name: "index_relays_on_uri", unique: true
   end
 
   create_table "report_notes", force: :cascade do |t|
@@ -1478,10 +1585,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
   add_foreign_key "account_notes", "accounts", on_delete: :cascade
   add_foreign_key "account_pins", "accounts", column: "target_account_id", on_delete: :cascade
   add_foreign_key "account_pins", "accounts", on_delete: :cascade
+  add_foreign_key "account_reach_filters", "accounts", on_delete: :cascade
   add_foreign_key "account_relationship_severance_events", "accounts", on_delete: :cascade
   add_foreign_key "account_relationship_severance_events", "relationship_severance_events", on_delete: :cascade
   add_foreign_key "account_stats", "accounts", on_delete: :cascade
   add_foreign_key "account_statuses_cleanup_policies", "accounts", on_delete: :cascade
+  add_foreign_key "account_summaries", "accounts", on_delete: :cascade
   add_foreign_key "account_warnings", "accounts", column: "target_account_id", on_delete: :cascade
   add_foreign_key "account_warnings", "accounts", on_delete: :nullify
   add_foreign_key "account_warnings", "reports", on_delete: :cascade
@@ -1517,9 +1626,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
   add_foreign_key "custom_filter_statuses", "custom_filters", on_delete: :cascade
   add_foreign_key "custom_filter_statuses", "statuses", on_delete: :cascade
   add_foreign_key "custom_filters", "accounts", on_delete: :cascade
+  add_foreign_key "domain_allows", "moderation_subscriptions", on_delete: :nullify
+  add_foreign_key "domain_blocks", "moderation_subscriptions", on_delete: :nullify
   add_foreign_key "email_domain_blocks", "email_domain_blocks", column: "parent_id", on_delete: :cascade
   add_foreign_key "email_subscriptions", "accounts", on_delete: :cascade
   add_foreign_key "fasp_backfill_requests", "fasp_providers"
+  add_foreign_key "fasp_capabilities", "fasp_providers"
   add_foreign_key "fasp_debug_callbacks", "fasp_providers"
   add_foreign_key "fasp_follow_recommendations", "accounts", column: "recommended_account_id"
   add_foreign_key "fasp_follow_recommendations", "accounts", column: "requesting_account_id"
@@ -1535,7 +1647,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
   add_foreign_key "follow_requests", "accounts", name: "fk_76d644b0e7", on_delete: :cascade
   add_foreign_key "follows", "accounts", column: "target_account_id", name: "fk_745ca29eac", on_delete: :cascade
   add_foreign_key "follows", "accounts", name: "fk_32ed1b5560", on_delete: :cascade
-  add_foreign_key "generated_annual_reports", "accounts"
+  add_foreign_key "generated_annual_reports", "accounts", on_delete: :cascade
+  add_foreign_key "global_follow_recommendations", "accounts", on_delete: :cascade
   add_foreign_key "identities", "users", name: "fk_bea040f377", on_delete: :cascade
   add_foreign_key "instance_moderation_notes", "accounts", on_delete: :cascade
   add_foreign_key "invites", "users", on_delete: :cascade
@@ -1552,6 +1665,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
   add_foreign_key "media_attachments", "statuses", on_delete: :nullify
   add_foreign_key "mentions", "accounts", name: "fk_970d43f9d1", on_delete: :cascade
   add_foreign_key "mentions", "statuses", on_delete: :cascade
+  add_foreign_key "moderation_subscription_advisories", "moderation_subscriptions"
+  add_foreign_key "moderation_suggestions", "moderation_subscriptions", on_delete: :nullify
   add_foreign_key "mutes", "accounts", column: "target_account_id", name: "fk_eecff219ea", on_delete: :cascade
   add_foreign_key "mutes", "accounts", name: "fk_b8d8daf315", on_delete: :cascade
   add_foreign_key "notification_permissions", "accounts", column: "from_account_id", on_delete: :cascade
@@ -1574,10 +1689,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
   add_foreign_key "preview_card_trends", "preview_cards", on_delete: :cascade
   add_foreign_key "preview_cards", "accounts", column: "author_account_id", on_delete: :nullify
   add_foreign_key "preview_cards", "accounts", column: "unverified_author_account_id", on_delete: :nullify
+  add_foreign_key "preview_cards_statuses", "statuses", on_delete: :cascade
   add_foreign_key "quotes", "accounts", column: "quoted_account_id", on_delete: :nullify
   add_foreign_key "quotes", "accounts", on_delete: :cascade
   add_foreign_key "quotes", "statuses", column: "quoted_status_id", on_delete: :nullify
   add_foreign_key "quotes", "statuses", on_delete: :cascade
+  add_foreign_key "relay_preferences", "accounts", on_delete: :cascade
+  add_foreign_key "relay_preferences", "relays", on_delete: :cascade
+  add_foreign_key "relays", "accounts", on_delete: :cascade
   add_foreign_key "report_notes", "accounts", on_delete: :cascade
   add_foreign_key "report_notes", "reports", on_delete: :cascade
   add_foreign_key "reports", "accounts", column: "action_taken_by_account_id", name: "fk_bca45b75fd", on_delete: :nullify
@@ -1619,56 +1738,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_06_143100) do
   add_foreign_key "web_push_subscriptions", "users", on_delete: :cascade
   add_foreign_key "web_settings", "users", name: "fk_11910667b2", on_delete: :cascade
   add_foreign_key "webauthn_credentials", "users", on_delete: :cascade
-
-  create_view "account_summaries", materialized: true, sql_definition: <<-SQL
-      SELECT accounts.id AS account_id,
-      mode() WITHIN GROUP (ORDER BY t0.language) AS language,
-      mode() WITHIN GROUP (ORDER BY t0.sensitive) AS sensitive
-     FROM (accounts
-       CROSS JOIN LATERAL ( SELECT statuses.account_id,
-              statuses.language,
-              statuses.sensitive
-             FROM statuses
-            WHERE ((statuses.account_id = accounts.id) AND (statuses.deleted_at IS NULL) AND (statuses.reblog_of_id IS NULL))
-            ORDER BY statuses.id DESC
-           LIMIT 20) t0)
-    WHERE ((accounts.suspended_at IS NULL) AND (accounts.silenced_at IS NULL) AND (accounts.moved_to_account_id IS NULL) AND (accounts.discoverable = true) AND (accounts.locked = false))
-    GROUP BY accounts.id;
-  SQL
-  add_index "account_summaries", ["account_id", "language", "sensitive"], name: "idx_on_account_id_language_sensitive_250461e1eb"
-  add_index "account_summaries", ["account_id"], name: "index_account_summaries_on_account_id", unique: true
-
-  create_view "global_follow_recommendations", materialized: true, sql_definition: <<-SQL
-      SELECT account_id,
-      sum(rank) AS rank,
-      array_agg(reason) AS reason
-     FROM ( SELECT account_summaries.account_id,
-              ((count(follows.id))::numeric / (1.0 + (count(follows.id))::numeric)) AS rank,
-              'most_followed'::text AS reason
-             FROM ((follows
-               JOIN account_summaries ON ((account_summaries.account_id = follows.target_account_id)))
-               JOIN users ON ((users.account_id = follows.account_id)))
-            WHERE ((users.current_sign_in_at >= (now() - 'P30D'::interval)) AND (account_summaries.sensitive = false) AND (NOT (EXISTS ( SELECT 1
-                     FROM follow_recommendation_suppressions
-                    WHERE (follow_recommendation_suppressions.account_id = follows.target_account_id)))))
-            GROUP BY account_summaries.account_id
-           HAVING (count(follows.id) >= 5)
-          UNION ALL
-           SELECT account_summaries.account_id,
-              (sum((status_stats.reblogs_count + status_stats.favourites_count)) / (1.0 + sum((status_stats.reblogs_count + status_stats.favourites_count)))) AS rank,
-              'most_interactions'::text AS reason
-             FROM ((status_stats
-               JOIN statuses ON ((statuses.id = status_stats.status_id)))
-               JOIN account_summaries ON ((account_summaries.account_id = statuses.account_id)))
-            WHERE ((statuses.id >= (((date_part('epoch'::text, (now() - 'P30D'::interval)) * (1000)::double precision))::bigint << 16)) AND (account_summaries.sensitive = false) AND (NOT (EXISTS ( SELECT 1
-                     FROM follow_recommendation_suppressions
-                    WHERE (follow_recommendation_suppressions.account_id = statuses.account_id)))))
-            GROUP BY account_summaries.account_id
-           HAVING (sum((status_stats.reblogs_count + status_stats.favourites_count)) >= (5)::numeric)) t0
-    GROUP BY account_id
-    ORDER BY (sum(rank)) DESC;
-  SQL
-  add_index "global_follow_recommendations", ["account_id"], name: "index_global_follow_recommendations_on_account_id", unique: true
 
   create_view "instances", materialized: true, sql_definition: <<-SQL
       WITH domain_counts(domain, accounts_count) AS (

@@ -57,6 +57,7 @@ class ActivityPub::ProcessAccountService < BaseService
       @old_public_keys = @account.present? ? (@account.keypairs.pluck(:public_key) + [@account.public_key.presence].compact) : []
       @old_protocol = @account&.protocol
       @suspension_changed = false
+      @uri_changed = @account.present? && @account.uri != @uri
 
       if @account.nil?
         with_redis do |redis|
@@ -75,16 +76,10 @@ class ActivityPub::ProcessAccountService < BaseService
 
       update_account
       process_tags
-
-      # NOTE: while this case is unlikely due to the `rename_account!` above,
-      # we do not have a uniqueness constraint on URI, so this still needs to run
-      process_duplicate_accounts! if @webfinger_verified
     end
 
     after_protocol_change! if protocol_changed?
-
-    # TODO: extend this to an identity change, and do this on `uri` change as well
-    after_key_change! if all_public_keys_changed? && !signed_with_known_key
+    after_identity_change! if @uri_changed || (!signed_with_known_key && all_public_keys_changed?)
 
     # TODO: maybe tie tombstones to specific keys? i.e. we don't need to keep tombstones if all keys changed
     clear_tombstones! if all_public_keys_changed?
@@ -114,13 +109,21 @@ class ActivityPub::ProcessAccountService < BaseService
       @account.update!(username: @username, domain: @domain)
     rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
       # This account (identified by ActivityPub `id`) is being renamed to a handle that was
-      # previously known by this Mastodon server as a different account… ignore the renaming for now
+      # previously known by this Mastodon server as a different account…
 
-      # TODO: better handle this scenario, by e.g. renaming the user to something unique
-      # and scheduling re-discovery
+      rename_conflicting_account!
 
-      @account.restore_attributes([:username, :domain])
+      retry
     end
+  end
+
+  def rename_conflicting_account!
+    conflicting_account = Account.find_remote(@username, @domain)
+    return if conflicting_account.nil? || conflicting_account.local? || conflicting_account.uri == @account.uri
+
+    conflicting_account.invalidate_username!
+
+    AccountRefreshWorker.perform_async(conflicting_account.id, { 'request_id' => @request_id })
   end
 
   def extract_username_and_domain!
@@ -150,6 +153,7 @@ class ActivityPub::ProcessAccountService < BaseService
     confirmed_username, confirmed_domain = split_acct(webfinger.subject)
 
     raise Error, "Unsupported username format in webfinger response for #{@username}@#{@domain}" unless Account::USERNAME_ONLY_RE.match?(confirmed_username)
+    raise Error, "Malformed subject (#{webfinger.subject}) in webfinger response for #{@username}@#{@domain}" if confirmed_username.blank? || confirmed_domain.blank?
 
     if @username.casecmp(confirmed_username).zero? && @domain.casecmp(confirmed_domain).zero?
       raise Error, "Webfinger response for #{@username}@#{@domain} does not loop back to #{@uri}" if webfinger.self_link_href != @uri
@@ -165,6 +169,7 @@ class ActivityPub::ProcessAccountService < BaseService
     raise Webfinger::RedirectError, "Too many webfinger redirects for URI #{@uri} (stopped at #{@username}@#{@domain})" unless confirmed_username.casecmp(@username).zero? && confirmed_domain.casecmp(@domain).zero?
     raise Error, "Webfinger response for #{@username}@#{@domain} does not loop back to #{@uri}" if webfinger.self_link_href != @uri
     raise Error, "Unsupported username format in webfinger response for #{@username}@#{@domain}" unless Account::USERNAME_ONLY_RE.match?(@username)
+    raise Error, "Malformed subject (#{webfinger.subject}) in webfinger response for #{@uri}" if @username.blank? || @domain.blank?
 
     @webfinger_verified = true
   rescue Webfinger::RedirectError => e
@@ -184,7 +189,6 @@ class ActivityPub::ProcessAccountService < BaseService
     @account.protocol          = :activitypub
     @account.username          = @username
     @account.domain            = @domain
-    @account.private_key       = nil
     @account.suspended_at      = domain_block.created_at if auto_suspend?
     @account.suspension_origin = :local if auto_suspend?
     @account.silenced_at       = domain_block.created_at if auto_silence?
@@ -300,7 +304,7 @@ class ActivityPub::ProcessAccountService < BaseService
     ActivityPub::PostUpgradeWorker.perform_async(@account.domain)
   end
 
-  def after_key_change!
+  def after_identity_change!
     RefollowWorker.perform_async(@account.id)
   end
 
@@ -326,12 +330,6 @@ class ActivityPub::ProcessAccountService < BaseService
 
   def check_links!
     VerifyAccountLinksWorker.perform_in(rand(VERIFY_DELAY), @account.id)
-  end
-
-  def process_duplicate_accounts!
-    return unless Account.where(uri: @account.uri).where.not(id: @account.id).exists?
-
-    AccountMergingWorker.perform_async(@account.id)
   end
 
   def actor_type
@@ -384,10 +382,11 @@ class ActivityPub::ProcessAccountService < BaseService
         value = value['id']
 
         # Key is contained within the actor document, no need to fetch anything else
-        next { type: :rsa, public_key: key, uri: value } if value.split('#').first == @account.uri
+        next { type: :rsa, public_key: key, uri: value, expires_at: nil, revoked: false } if value.split('#').first == @account.uri
       end
 
       key_id = value
+      next if non_matching_uri_hosts?(@account.uri, key_id)
 
       # Key is fetched without ID validation because of a GoToSocial bug
       value = fetch_resource_without_id_validation(key_id)
@@ -396,10 +395,12 @@ class ActivityPub::ProcessAccountService < BaseService
       # Special handling for GoToSocial which returns the whole actor for the key ID
       value = first_of_value(value['publicKey']) if value.is_a?(Hash) && value.key?('publicKey')
 
-      next unless value['owner'] == @account.uri
+      next unless value.present? && value['owner'] == @account.uri
 
       key = value['publicKeyPem']
-      { type: :rsa, public_key: key, uri: key_id }
+      next if key.nil?
+
+      { type: :rsa, public_key: key, uri: key_id, expires_at: nil, revoked: false }
     end
   end
 
@@ -413,22 +414,29 @@ class ActivityPub::ProcessAccountService < BaseService
         key_type, key = key_from_multikey(value['publicKeyMultibase'])
         next if key_type.nil?
 
+        expires_at = value['expires'].presence
+        revoked = value['revoked'].present?
+
         value = value['id']
 
         # Key is contained within the actor document, no need to fetch anything else
-        next { type: key_type, public_key: key, uri: value } if value.split('#').first == @account.uri
+        next { type: key_type, public_key: key, uri: value, expires_at:, revoked: } if value.split('#').first == @account.uri
       end
 
       key_id = value
+      next if non_matching_uri_hosts?(@account.uri, key_id)
 
-      value = fetch_resource(key_id, true)
+      value = fetch_resource(key_id)
 
-      next unless value['type'] == 'Multikey' && value['controller'] == @account.uri
+      next unless value.present? && value['type'] == 'Multikey' && value['controller'] == @account.uri
 
       key_type, key = key_from_multikey(value['publicKeyMultibase'])
-      next if key_type.nil?
+      next if key_type.nil? || key.nil?
 
-      { type: key_type, public_key: key, uri: key_id }
+      expires_at = value['expires'].presence
+      revoked = value['revoked'].present?
+
+      { type: key_type, public_key: key, uri: key_id, expires_at:, revoked: }
     end
   end
 
@@ -451,10 +459,8 @@ class ActivityPub::ProcessAccountService < BaseService
   end
 
   def property_values
-    return unless @json['attachment'].is_a?(Array)
-
     as_array(@json['attachment'])
-      .select { |attachment| attachment['type'] == 'PropertyValue' }
+      .select { |attachment| attachment.is_a?(Hash) && attachment['type'] == 'PropertyValue' }
       .take(MAX_PROFILE_FIELDS)
       .map { |attachment| attachment.slice('name', 'value') }
   end
